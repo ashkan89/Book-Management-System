@@ -1,0 +1,41 @@
+<section class="page editor-page" aria-labelledby="editor-title">
+  <div class="breadcrumbs"><a routerLink="/books" queryParamsHandling="preserve">Books</a><folio-icon name="chevron" /> <span>{{ id() === null ? 'Add book' : 'Edit book' }}</span></div>
+  <div class="page-heading"><div><h1 id="editor-title">{{ id() === null ? 'Add book' : 'Edit book' }}</h1></div></div>
+  @let current = state();
+  @if (current.kind === 'ready') {
+    <form class="panel editor-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <fieldset [disabled]="saving()" [attr.aria-busy]="saving()">
+        <legend>Book metadata</legend>
+        @if (error()) { <p class="inline-error" role="alert"><folio-icon name="info" /> {{ error() }}</p> }
+        <div class="editor-fields">
+          @for (field of fields; track field.key) {
+            @let message = fieldError(field.key, field.label);
+            <div class="field" [class.field-invalid]="message">
+              <label [for]="field.key">{{ field.label }}</label>
+              <input type="text" [id]="field.key" [formControlName]="field.key" required (input)="change(field.key)"
+                [attr.aria-invalid]="message ? 'true' : null" [attr.aria-describedby]="message ? field.key + '-error' : null">
+              @if (message) { <span class="field-error" [id]="field.key + '-error'">{{ message }}</span> }
+            </div>
+          }
+          @let yearMessage = fieldError('publishedYear', 'Published year');
+          <div class="field" [class.field-invalid]="yearMessage">
+            <label for="publishedYear">Published year</label>
+            <input type="number" id="publishedYear" formControlName="publishedYear" required min="1" max="2147483647" step="1" (input)="change('publishedYear')"
+              [attr.aria-invalid]="yearMessage ? 'true' : null" [attr.aria-describedby]="yearMessage ? 'year-error' : null">
+            @if (yearMessage) { <span class="field-error" id="year-error">{{ yearMessage }}</span> }
+          </div>
+        </div>
+      </fieldset>
+      <div class="editor-actions">
+        <a class="button secondary" [routerLink]="id() === null || stale() ? ['/books'] : ['/books', id()]" queryParamsHandling="preserve">{{ stale() ? 'Back to catalog' : 'Cancel' }}</a>
+        <button type="submit" class="button primary" [disabled]="saving() || stale()">{{ saving() ? 'Saving…' : 'Save book' }}</button>
+      </div>
+    </form>
+  } @else if (current.kind === 'loading') {
+    <div class="panel state" role="status">Loading book…</div>
+  } @else if (current.kind === 'missing') {
+    <div class="panel state"><p>This book is no longer in the catalog.</p><a class="button secondary" routerLink="/books" queryParamsHandling="preserve">Back to catalog</a></div>
+  } @else {
+    <div class="panel state"><p role="alert">{{ current.message }}</p><button class="button secondary" type="button" (click)="retry()">Try again</button></div>
+  }
+</section>

@@ -1,0 +1,94 @@
+<section class="page" aria-labelledby="catalog-title">
+  <div class="page-heading">
+    <div><h1 id="catalog-title">Books</h1><p>Search and manage your library catalog.</p></div>
+    <a class="button primary" routerLink="/books/new" queryParamsHandling="preserve"><folio-icon name="plus" /> Add book</a>
+  </div>
+
+  <section class="panel catalog-panel" aria-label="Book catalog">
+    <form class="catalog-filters" [formGroup]="search" (ngSubmit)="applySearch()" role="search" aria-label="Search the catalog">
+      <label class="field"><span>Title</span><span class="search-input"><folio-icon name="search" /><input type="search" formControlName="title" placeholder="Search by title"></span></label>
+      <label class="field"><span>Author</span><span class="search-input"><folio-icon name="search" /><input type="search" formControlName="author" placeholder="Search by author"></span></label>
+      <label class="field"><span>Availability</span><select #availability [value]="query().status" (change)="setStatus(availability.value)">
+        <option value="all">All statuses</option><option value="available">Available</option><option value="borrowed">Borrowed</option>
+      </select></label>
+      <button class="button reset-button" type="button" (click)="reset()">Reset filters</button>
+    </form>
+
+    @let current = state();
+    <div class="catalog-results" [attr.aria-busy]="current.kind === 'loading'">
+      @if (current.kind === 'loading') {
+        <div class="state" role="status">Loading books…</div>
+      } @else if (current.kind === 'error') {
+        <div class="state"><p role="alert">{{ current.message }}</p><button type="button" class="button secondary" (click)="retry()">Try again</button></div>
+      } @else if (current.kind === 'ready') {
+        @if (count() === 0) {
+          <div class="state empty-state">
+            <span class="book-tile"><folio-icon [name]="hasFilters() ? 'search' : 'book'" /></span>
+            @if (hasFilters()) {
+              <h2>No matching books</h2><p>Try a different title, author, or availability filter.</p>
+              <button type="button" class="button secondary" (click)="reset()">Clear filters</button>
+            } @else {
+              <h2>Your catalog is empty</h2><p>Add the first book to your library.</p>
+              <a class="button primary" routerLink="/books/new"><folio-icon name="plus" /> Add book</a>
+            }
+          </div>
+        } @else {
+          <ng-template #actions let-book let-titleId="titleId">
+            <button type="button" class="button small secondary" [attr.aria-describedby]="titleId" [disabled]="pending().has(book.id)" (click)="circulate(book)">
+              {{ pending().has(book.id) ? 'Updating…' : actionFor(book) === 'borrow' ? 'Borrow' : 'Return' }}
+            </button>
+          </ng-template>
+          <table class="books-table">
+            <caption class="sr-only">Books matching the current filters</caption>
+            <thead><tr>
+              @for (column of columns; track column.key) {
+                <th scope="col" [attr.aria-sort]="query().sort === column.key ? (query().direction === 'asc' ? 'ascending' : 'descending') : null">
+                  <button type="button" (click)="sortBy(column.key)">{{ column.label }} <folio-icon name="sort" /></button>
+                </th>
+              }
+              <th scope="col">Actions</th>
+            </tr></thead>
+            <tbody>
+              @for (book of visibleBooks(); track book.id) {
+                <tr>
+                  <th scope="row"><a class="table-title" [id]="'table-book-' + book.id" [routerLink]="['/books', book.id]" queryParamsHandling="preserve"><span class="book-tile"><folio-icon name="book" /></span>{{ book.title }}</a></th>
+                  <td>{{ book.author }}</td><td class="numeric">{{ book.isbn }}</td><td class="numeric">{{ book.publishedYear }}</td>
+                  <td><folio-status [available]="book.available" /></td>
+                  <td><ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: book, titleId: 'table-book-' + book.id }" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="compact-catalog">
+            <label class="field mobile-sort"><span>Sort by</span><select #sortOrder [value]="query().sort + ':' + query().direction" (change)="mobileSort(sortOrder.value)">
+              <option value="id:asc">Catalog order</option>
+              @for (column of columns; track column.key) {
+                <option [value]="column.key + ':asc'">{{ column.label }} (ascending)</option>
+                <option [value]="column.key + ':desc'">{{ column.label }} (descending)</option>
+              }
+            </select></label>
+            <ul class="compact-books">
+              @for (book of visibleBooks(); track book.id) {
+                <li>
+                  <a class="table-title" [id]="'list-book-' + book.id" [routerLink]="['/books', book.id]" queryParamsHandling="preserve"><span class="book-tile"><folio-icon name="book" /></span>{{ book.title }}</a>
+                  <div class="compact-metadata"><span>{{ book.author }}</span><span>ISBN {{ book.isbn }} · {{ book.publishedYear }}</span></div>
+                  <div class="compact-actions"><folio-status [available]="book.available" /><ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: book, titleId: 'list-book-' + book.id }" /></div>
+                </li>
+              }
+            </ul>
+          </div>
+          <div class="pagination">
+            <span role="status">Showing {{ from() + 1 }}–{{ to() }} of {{ count() }} {{ count() === 1 ? 'book' : 'books' }}</span>
+            @if (lastPage() > 1) {
+              <nav aria-label="Catalog pages">
+                <button type="button" class="button secondary small" [disabled]="page() === 1" (click)="goToPage(page() - 1)">Previous</button>
+                <span>Page {{ page() }} of {{ lastPage() }}</span>
+                <button type="button" class="button secondary small" [disabled]="page() === lastPage()" (click)="goToPage(page() + 1)">Next</button>
+              </nav>
+            }
+          </div>
+        }
+      }
+    </div>
+  </section>
+</section>
